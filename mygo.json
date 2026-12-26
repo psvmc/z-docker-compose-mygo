@@ -2,7 +2,7 @@
   "name": "ZCompose",
   "slug": "z-compose",
   "identifier": "com.composestudio.app",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "out": "dist",
   "icon": "resources/icon.png",
   "copyright": "© 2026 ZCompose",
