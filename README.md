@@ -2,7 +2,7 @@
 
 商业级 **Docker Compose 可视化编排与配置管理**桌面客户端。使用 **MyGo 原生 UI**（纯 Go 视图、GPU 绘制，不使用 WebView / HTML / JavaScript）构建，将 Compose YAML 实时解析为直观的仪表盘、分层依赖拓扑和分组图形表单，同时提供源码级编辑、静态诊断、Docker Compose 官方 CLI 运维、版本快照与内置模板中心。
 
-当前版本：`v1.0.2`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `ZCompose v1.0.0`）。
+当前版本：`v1.0.3`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `ZCompose v1.0.3`）。
 
 ## 功能亮点
 
@@ -131,6 +131,12 @@ scripts\build-release.bat -platform linux/amd64 -skip-installer
 - `github`：`psvmc/z-docker-compose-mygo`（**如果你的仓库地址不同，请同时修改此处为你的 `<owner>/<repo>`**，发布工作流会校验二者一致以避免上传错仓库）。
 - `tagPrefix`：`v`。
 - `deltas`：`0`（默认关闭增量差分更新查找，避免每次本地打包联网拉取上一版清单而等待；完整签名更新包照常生成。如需差分包可将该值设为大于 0）。
+
+### 从 v1.0.0 旧实例升级说明
+
+自 `v1.0.1` 起应用名已由「Compose 工坊」改为 `ZCompose`，Windows 可执行文件名相应从 `Compose 工坊.exe` 变为 `ZCompose.exe`。MyGo 的就地自动更新会保留正在运行的旧 exe 名称以避免重启中断，因此**已安装 v1.0.0 的旧实例无法直接通过内置自动更新完成这次改名过渡**（表现为更新后仍启动旧版本或反复提示升级）；其签名、更新清单与下载链路本身均正常。
+
+处理方式：卸载旧版「Compose 工坊」后，运行新版 `z-compose-setup-<version>-amd64.exe` 安装一次即可；之后从 `v1.0.2` / `v1.0.3` 及更高版本开始，可执行文件名恒为 `ZCompose.exe`，内置自动更新可正常连续升级。注意应用改名也使用户数据目录从 `AppData\Roaming\Compose 工坊` 变为 `AppData\Roaming\ZCompose`，如需保留旧快照，可手动拷贝旧目录下的 `compose-studio.db`。
 
 ### 配置签名私钥
 
