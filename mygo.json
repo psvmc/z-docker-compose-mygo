@@ -1,0 +1,28 @@
+{
+  "name": "Compose 工坊",
+  "slug": "compose-studio",
+  "identifier": "com.composestudio.app",
+  "version": "1.0.0",
+  "out": "dist",
+  "icon": "resources/icon.png",
+  "copyright": "© 2026 Compose 工坊",
+  "publisher": "Compose Studio",
+  "windows": {
+    "displayName": "Compose 工坊",
+    "installDirName": "ComposeStudio"
+  },
+  "macos": {
+    "formats": ["dmg"]
+  },
+  "linux": {
+    "webview": false,
+    "comment": "商业级 Docker Compose 可视化编排与配置管理工具",
+    "categories": ["Development", "Utility"]
+  },
+  "updates": {
+    "publicKey": "E4kejchS571hDMwOBFt3p5Y99hkgobaZirhw9nl6d+A=",
+    "github": "psvmc/z-docker-compose-mygo",
+    "tagPrefix": "v",
+    "deltas": 0
+  }
+}
