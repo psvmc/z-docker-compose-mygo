@@ -18,9 +18,11 @@ func main() {
 	mygo.Use(updater.New(updater.Options{
 		Language: "zh-Hans",
 		ErrorDetail: func(error) string {
-			return "请检查网络连接后重试；若仍失败，可前往 GitHub Releases 页面手动下载最新安装包。"
+			return "请检查网络连接后重试；若 GitHub 下载受限，可前往 GitHub Releases 页面手动下载最新安装包，或设置 ZCOMPOSE_UPDATE_MIRRORS 指定加速镜像。"
 		},
 	}))
+	// 为自动更新启用短超时重试与镜像回退，缓解 GitHub Releases 下载限流。
+	mygo.Updater.SetHTTPClient(util.NewUpdateHTTPClient())
 
 	mygo.App.WhenReady(func() {
 		store, err := repository.Open()

@@ -2,7 +2,7 @@
 
 商业级 **Docker Compose 可视化编排与配置管理**桌面客户端。使用 **MyGo 原生 UI**（纯 Go 视图、GPU 绘制，不使用 WebView / HTML / JavaScript）构建，将 Compose YAML 实时解析为直观的仪表盘、分层依赖拓扑和分组图形表单，同时提供源码级编辑、静态诊断、Docker Compose 官方 CLI 运维、版本快照与内置模板中心。
 
-当前版本：`v1.0.5`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `ZCompose v1.0.5`）。
+当前版本：`v1.0.6`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `ZCompose v1.0.6`）。
 
 ## 功能亮点
 
@@ -131,6 +131,15 @@ scripts\build-release.bat -platform linux/amd64 -skip-installer
 - `github`：`psvmc/z-docker-compose-mygo`（**如果你的仓库地址不同，请同时修改此处为你的 `<owner>/<repo>`**，发布工作流会校验二者一致以避免上传错仓库）。
 - `tagPrefix`：`v`。
 - `deltas`：`0`（默认关闭增量差分更新查找，避免每次本地打包联网拉取上一版清单而等待；完整签名更新包照常生成。如需差分包可将该值设为大于 0）。
+
+### 更新下载加速与限流应对
+
+应用启动时通过 `mygo.Updater.SetHTTPClient(util.NewUpdateHTTPClient())` 为官方更新器配置更稳健的下载客户端（`util/update_http.go`）：
+
+- 连接/TLS/响应头超时收紧到 `4~6s`，避免单个卡住的 GitHub 节点拖住整个更新检查；
+- 对 GitHub Releases 的清单与更新包自动尝试直连与备用镜像（默认 `gh-proxy.com`、`ghproxy.net`、`gh.llkk.cc`），遇到 `403 / 408 / 429 / 5xx` 或网络中断时自动切换，并在重试时轮换候选顺序以绕开被限流的 CDN 跳转；
+- 可通过环境变量 `ZCOMPOSE_UPDATE_MIRRORS` 自定义逗号分隔的镜像前缀（例如 `https://gh-proxy.com/,https://ghproxy.net/`），设为空字符串则只走 GitHub 直连；同时兼容系统 `HTTPS_PROXY` 环境变量。
+- 无论经由直连还是镜像下载，MyGo 都会用 `updates.publicKey` 对归档与签名声明强制验签，第三方镜像无法篡改更新内容。
 
 ### 从 v1.0.0 旧实例升级说明
 
