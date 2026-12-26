@@ -71,18 +71,14 @@ jobs:
       - name: 安装 NSIS（仅 Windows，当前用户安装包）
         if: matrix.name == 'Windows-amd64'
         run: choco install nsis -y --no-progress
-      - name: 使用 MyGo 构建并上传到草稿 Release
+      - name: 使用 MyGo 构建平台产物与签名更新包
         shell: bash
         env:
           GOTOOLCHAIN: auto
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            go tool mygo build -platform "${{ matrix.platform }}" -upload
-          else
-            go tool mygo build -platform "${{ matrix.platform }}"
-          fi
+          go tool mygo build -platform "${{ matrix.platform }}"
       - name: 核对安装包产物存在
         shell: bash
         run: |
@@ -91,10 +87,50 @@ jobs:
           echo "产物数量：${#files[@]}"
           ls -lh dist
           test "${#files[@]}" -gt 0
+      - name: 保存构建产物供统一上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  upload:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载三平台构建产物
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: artifacts
+      - name: 汇总产物与合并 SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _release
+          find artifacts -type f \
+            -regextype posix-extended \
+            -regex '.*/([^/]*-setup-[^/]*-amd64\.exe|[^/]*\.tar\.gz|[^/]*\.deb|[^/]*\.rpm|[^/]*\.dmg|install\.ps1|install\.sh|update-[^/]*\.json)' \
+            -exec cp -n {} _release/ \;
+          cat artifacts/*/SHA256SUMS | sort -u -k2,2 > _release/SHA256SUMS
+          echo "即将上传的文件："
+          ls -lh _release
+          JSON_VER="$(jq -r .version mygo.json)"
+          test -f "_release/z-compose-setup-${JSON_VER}-amd64.exe"
+          test -f "_release/z-compose-${JSON_VER}.dmg"
+          test -f "_release/update-windows-amd64.json"
+      - name: 一次性上传并覆盖草稿 Release 资产（避免并发同名冲突）
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --clobber _release/*
+          gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name'
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: upload
     runs-on: ubuntu-latest
     steps:
       - name: 发布正式 Release
@@ -102,4 +138,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false
-          gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name'
+          gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json url,isDraft
