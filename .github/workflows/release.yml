@@ -112,11 +112,11 @@ jobs:
           find artifacts -type f \
             -regextype posix-extended \
             -regex '.*/([^/]*-setup-[^/]*-amd64\.exe|[^/]*\.tar\.gz|[^/]*\.deb|[^/]*\.rpm|[^/]*\.dmg|install\.ps1|install\.sh|update-[^/]*\.json)' \
-            -exec cp -n {} _release/ \;
+            -exec cp --update=none {} _release/ \;
           cat artifacts/*/SHA256SUMS | sort -u -k2,2 > _release/SHA256SUMS
           echo "即将上传的文件："
           ls -lh _release
-          JSON_VER="$(jq -r .version mygo.json)"
+          JSON_VER="${GITHUB_REF_NAME#v}"
           test -f "_release/z-compose-setup-${JSON_VER}-amd64.exe"
           test -f "_release/z-compose-${JSON_VER}.dmg"
           test -f "_release/update-windows-amd64.json"
