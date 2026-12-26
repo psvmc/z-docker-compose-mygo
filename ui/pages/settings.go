@@ -58,7 +58,7 @@ func SettingsPage(st *State, appTitle string) {
 					components.Chip("NSIS 当前用户安装")
 					components.Chip("YAML AST 保序编辑")
 				})
-				ui.Text("数据与安装说明：应用数据库位于系统用户数据目录（mygo.PathUserData）；Windows 安装包默认安装在 %LOCALAPPDATA%\\Programs\\ComposeStudio，无需管理员权限，升级自动沿用原安装路径。").Style(styles.Caption)
+				ui.Text("数据与安装说明：应用数据库位于系统用户数据目录（mygo.PathUserData）；Windows 安装包默认安装在 %LOCALAPPDATA%\\Programs\\ZCompose，无需管理员权限，升级自动沿用原安装路径。").Style(styles.Caption)
 			})
 		})
 	})

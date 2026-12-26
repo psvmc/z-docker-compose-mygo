@@ -1,8 +1,8 @@
-# Compose 工坊（Compose Studio）
+# ZCompose
 
 商业级 **Docker Compose 可视化编排与配置管理**桌面客户端。使用 **MyGo 原生 UI**（纯 Go 视图、GPU 绘制，不使用 WebView / HTML / JavaScript）构建，将 Compose YAML 实时解析为直观的仪表盘、分层依赖拓扑和分组图形表单，同时提供源码级编辑、静态诊断、Docker Compose 官方 CLI 运维、版本快照与内置模板中心。
 
-当前版本：`v1.0.0`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `Compose 工坊 v1.0.0`）。
+当前版本：`v1.0.1`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `ZCompose v1.0.0`）。
 
 ## 功能亮点
 
@@ -118,7 +118,7 @@ scripts\build-release.bat -platform linux/amd64 -skip-installer
 
 项目使用 **MyGo 内置 NSIS 安装包**，其实现已经内建满足以下要求，无需自定义 NSIS 脚本：
 
-- **当前用户安装、无需管理员权限**：`RequestExecutionLevel user`，默认安装目录为 `$LOCALAPPDATA\Programs\ComposeStudio`（可通过 `windows.installDirName` 控制目录名）。
+- **当前用户安装、无需管理员权限**：`RequestExecutionLevel user`，默认安装目录为 `$LOCALAPPDATA\Programs\ZCompose`（可通过 `windows.installDirName` 控制目录名）。
 - **升级时沿用之前的安装位置**：安装包通过 `InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.composestudio.app" "InstallLocation"` 读取上次安装位置。只要用户之前安装过（即便自定义到了其他目录），再次运行新版本安装包会自动更新到原安装目录，同时保留用户数据目录中的应用数据库。
 - 静默安装使用 `installer.exe /S`（静默模式不创建桌面快捷方式），卸载程序注册在 Windows“设置 > 应用”中。
 

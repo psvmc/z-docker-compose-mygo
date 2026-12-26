@@ -12,7 +12,7 @@ if not defined MYGO_UPDATER_PRIVATE_KEY if exist "mygo-update.key" (
 )
 
 echo ============================================================
-echo   Compose Studio - Release Build (MyGo Native UI)
+echo   ZCompose - Release Build (MyGo Native UI)
 echo   Output directory: dist (mygo.json out)
 echo   Default targets : %BUILD_PLATFORMS%
 echo   NSIS installer  : per-user, no admin, reuses previous path

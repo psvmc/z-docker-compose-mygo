@@ -46,7 +46,7 @@ func ParseEnv(content string) []model.KV {
 // FormatEnv 将键值对序列化为标准 .env 文本。
 func FormatEnv(items []model.KV) string {
 	var b strings.Builder
-	b.WriteString("# 由 Compose 工坊生成，保存后自动参与 ${VAR} 变量解析\n")
+	b.WriteString("# 由 ZCompose 生成，保存后自动参与 ${VAR} 变量解析\n")
 	for _, kv := range items {
 		k := strings.TrimSpace(kv.Key)
 		if k == "" {

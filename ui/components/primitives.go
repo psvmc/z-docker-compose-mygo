@@ -1,4 +1,4 @@
-// Package components 提供 Compose 工坊可复用的原生 UI 公共组件。
+// Package components 提供 ZCompose 可复用的原生 UI 公共组件。
 package components
 
 import (

@@ -5,7 +5,7 @@ setlocal EnableExtensions
 cd /d "%~dp0.."
 
 if not defined GOTOOLCHAIN set "GOTOOLCHAIN=auto"
-echo Starting Compose Studio in MyGo dev mode (go tool mygo dev)...
+echo Starting ZCompose in MyGo dev mode (go tool mygo dev)...
 echo UTF-8 code page 65001 is enabled for clean Chinese logs and UI.
 go tool mygo dev %*
 set "DEV_EXIT=%ERRORLEVEL%"

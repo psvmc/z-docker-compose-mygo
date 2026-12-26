@@ -1,4 +1,4 @@
-// Package styles 集中定义 Compose 工坊的 MyGo 原生 UI 设计系统与主题。
+// Package styles 集中定义 ZCompose 的 MyGo 原生 UI 设计系统与主题。
 // 所有可复用样式均通过 s.Of 创建；颜色使用 s.LightDark 自动适配系统深浅色。
 package styles
 

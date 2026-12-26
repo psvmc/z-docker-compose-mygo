@@ -1,4 +1,4 @@
-// Package pages 实现 Compose 工坊的页面视图与响应式状态管理。
+// Package pages 实现 ZCompose 的页面视图与响应式状态管理。
 package pages
 
 import (

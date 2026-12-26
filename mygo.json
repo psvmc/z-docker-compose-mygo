@@ -1,15 +1,15 @@
 {
-  "name": "Compose 工坊",
+  "name": "ZCompose",
   "slug": "compose-studio",
   "identifier": "com.composestudio.app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "out": "dist",
   "icon": "resources/icon.png",
-  "copyright": "© 2026 Compose 工坊",
-  "publisher": "Compose Studio",
+  "copyright": "© 2026 ZCompose",
+  "publisher": "ZCompose",
   "windows": {
-    "displayName": "Compose 工坊",
-    "installDirName": "ComposeStudio"
+    "displayName": "ZCompose",
+    "installDirName": "ZCompose"
   },
   "macos": {
     "formats": ["dmg"]

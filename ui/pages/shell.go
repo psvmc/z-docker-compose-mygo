@@ -95,7 +95,7 @@ func sidebar(st *State, appTitle string) {
 		ui.Row().Style(styles.BrandRow).Children(func() {
 			ui.Image(components.LogoBadge).Style(s.Width(38), s.Height(38))
 			ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
-				ui.Text("Compose 工坊").Style(styles.BrandTitle)
+				ui.Text("ZCompose").Style(styles.BrandTitle)
 				ui.Text("Docker Compose 可视化编排").Style(styles.BrandSub)
 			})
 		})

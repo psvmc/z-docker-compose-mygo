@@ -11,7 +11,7 @@ fi
 DEFAULT_PLATFORMS="${BUILD_PLATFORMS:-windows/amd64,darwin/universal,linux/amd64}"
 
 echo "============================================================"
-echo "  Compose 工坊 · Release 打包脚本"
+echo "  ZCompose · Release 打包脚本"
 echo "  输出目录：dist（由 mygo.json 的 out 字段指定）"
 echo "  默认平台：${DEFAULT_PLATFORMS}"
 echo "============================================================"
