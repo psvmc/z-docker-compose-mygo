@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
@@ -17,8 +18,15 @@ func main() {
 	log.SetFlags(log.LstdFlags)
 	mygo.Use(updater.New(updater.Options{
 		Language: "zh-Hans",
-		ErrorDetail: func(error) string {
-			return "请检查网络连接后重试；若 GitHub 下载受限，可前往 GitHub Releases 页面手动下载最新安装包，或设置 ZCOMPOSE_UPDATE_MIRRORS 指定加速镜像。"
+		ErrorDetail: func(err error) string {
+			detail := ""
+			if err != nil {
+				detail = strings.TrimSpace(err.Error())
+			}
+			if detail == "" {
+				detail = "网络连接或 GitHub 下载暂时不可用"
+			}
+			return detail + "。若 GitHub 下载受限，可设置 ZCOMPOSE_UPDATE_MIRRORS 指定加速镜像，或前往 GitHub Releases 页面手动下载最新安装包。"
 		},
 	}))
 	// 为自动更新启用短超时重试与镜像回退，缓解 GitHub Releases 下载限流。
