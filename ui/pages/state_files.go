@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -56,17 +57,33 @@ func (st *State) OpenDialog() {
 	})
 }
 
-// LoadPathAsync 从最近记录或拖拽路径异步加载文件。
+// LoadPathAsync 从最近记录或拖拽路径异步加载文件；记录对应文件已丢失时给出可操作的中文提示。
 func (st *State) LoadPathAsync(path string) {
 	st.ConfirmUnsavedThen(func() {
 		go func() {
 			content, err := service.ReadComposeFile(path)
 			if err != nil {
+				var biz *util.BizError
+				if errors.As(err, &biz) && biz.Code == "FILE_NOT_FOUND" {
+					st.post(func() {
+						st.Notify("error", "文件不存在："+path)
+						st.AskConfirm("找不到该 Compose 文件", "文件可能已被移动、重命名或删除：\n"+path+"\n\n是否同时从「最近打开」列表中移除这条记录？", func() {
+							st.RemoveRecent(path)
+						})
+					})
+					return
+				}
 				msg := util.Message(err)
 				st.post(func() { st.Notify("error", msg) })
 				return
 			}
 			_, envText, _ := service.ReadEnvFile(filepath.Dir(path))
+			p := service.ParseCompose(content)
+			if p.ParseErr != "" {
+				msg := "无法解析文件：" + p.ParseErr
+				st.post(func() { st.Notify("error", msg) })
+				return
+			}
 			st.post(func() { st.applyLoaded(path, content, envText) })
 		}()
 	})

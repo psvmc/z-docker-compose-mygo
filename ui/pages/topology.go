@@ -21,7 +21,7 @@ type topoEdge struct {
 
 // TopologyPage 以分层 DAG 画布展示 depends_on 依赖关系，点击卡片直接进入服务编辑。
 func TopologyPage(st *State) {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(14), s.Padding(22, 28, 20, 20)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(14), s.Padding(22, styles.PageSidePadding, 20, styles.PageSidePadding)).Children(func() {
 		ui.Row().Style(styles.PanelRow, s.Wrap(false)).Children(func() {
 			ui.Column().Style(s.Gap(4)).Children(func() {
 				ui.Text("服务依赖拓扑").Style(styles.PageTitle).Role(ui.RoleHeading).Level(1)

@@ -168,10 +168,14 @@ func TestRenderScreenshotsForQA(t *testing.T) {
 	}
 }
 
-func TestRecentOpenPopoverUI(t *testing.T) {
+func TestRecentOpenDialogUI(t *testing.T) {
+	tmpCompose := filepath.Join(t.TempDir(), "docker-compose.yml")
+	if err := os.WriteFile(tmpCompose, []byte("services:\n  web:\n    image: nginx\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	st := pages.NewState(nil)
 	st.Recents.Set([]model.RecentProject{
-		{Path: "D:/work/docker-compose.yml", Name: "my-api-stack", ServiceCount: 4, LastOpened: time.Now()},
+		{Path: tmpCompose, Name: "my-api-stack", ServiceCount: 4, LastOpened: time.Now()},
 	})
 	tt := ui.NewTester(func() { pages.RootView(st, Title, nil) }, 1440, 900)
 	tt.Advance(time.Second)
@@ -181,12 +185,8 @@ func TestRecentOpenPopoverUI(t *testing.T) {
 	if !ok1 || !ok2 {
 		t.Fatalf("未找到「打开文件」或「最近打开」按钮: ok1=%v ok2=%v", ok1, ok2)
 	}
-	if bRecent.X < bOpen.X+bOpen.W-1 {
-		t.Errorf("「最近打开」应位于「打开文件」右侧: open=%+v recent=%+v", bOpen, bRecent)
-	}
-	dy := bRecent.Y - bOpen.Y
-	if dy < -4 || dy > 4 {
-		t.Errorf("两个按钮应在同一行水平对齐: openY=%.1f recentY=%.1f", bOpen.Y, bRecent.Y)
+	if bRecent.X < bOpen.X+bOpen.W-1 || bRecent.Y-bOpen.Y > 4 || bOpen.Y-bRecent.Y > 4 {
+		t.Errorf("「最近打开」按钮应紧挨「打开文件」右侧同一行: open=%+v recent=%+v", bOpen, bRecent)
 	}
 
 	if err := tt.Click("最近打开"); err != nil {
@@ -194,19 +194,40 @@ func TestRecentOpenPopoverUI(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	if !st.RecentOpen.Peek() {
-		t.Fatal("点击后最近打开浮层应处于打开状态")
+		t.Fatal("点击后最近打开模态框应处于打开状态")
 	}
-	if !tt.HasText("my-api-stack") || !tt.HasText("D:/work/docker-compose.yml") || !tt.HasText("共 1 条本地历史记录") {
-		t.Errorf("浮层中未完整显示历史记录信息，当前文本: %v", tt.Texts())
+	info, ok := tt.AccessByRole(ui.RoleDialog, "最近打开的历史记录")
+	if !ok {
+		t.Fatalf("未找到居中模态对话框的无障碍 RoleDialog 节点")
 	}
-	if u := tt.Untracked(); len(u) > 0 {
-		t.Errorf("浮层存在未追踪读取: %v", u)
+	if info.Bounds.W < 500 || info.Bounds.X < 200 || info.Bounds.X+info.Bounds.W > 1440 {
+		t.Errorf("对话框应居中显示在窗口内: bounds=%+v", info.Bounds)
+	}
+	if !tt.HasText("my-api-stack") || !tt.HasText(tmpCompose) {
+		t.Errorf("对话框中未完整显示历史记录信息，当前文本: %v", tt.Texts())
 	}
 
+	// 点击记录行应关闭模态框并进入异步加载流程
+	if err := tt.Click("打开项目 my-api-stack"); err != nil {
+		t.Fatalf("点击历史记录行失败: %v", err)
+	}
+	if st.RecentOpen.Peek() {
+		t.Error("点击历史记录后模态框应立即关闭")
+	}
+
+	// 再次打开并按 Escape 关闭
+	_ = tt.Click("最近打开")
+	tt.Advance(500 * time.Millisecond)
+	if !st.RecentOpen.Peek() {
+		t.Fatal("再次点击最近打开应重新打开模态框")
+	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
 	if st.RecentOpen.Peek() {
-		t.Error("按 Escape 后浮层应关闭")
+		t.Error("按 Escape 后模态框应关闭")
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("模态框存在未追踪读取: %v", u)
 	}
 }
 

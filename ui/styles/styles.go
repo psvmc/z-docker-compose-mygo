@@ -7,6 +7,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// PageSidePadding 是所有页面主体与顶栏统一的左右内边距，避免不同页面边缘错位。
+const PageSidePadding = 28
+
 var (
 	Root = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Align(s.Stretch))
 
@@ -37,14 +40,15 @@ var (
 	// 右侧主体
 	Main   = s.Of(s.Grow(1), s.Height(s.Fill), s.MinWidth(0), s.Direction(s.Vertical), s.Align(s.Stretch), s.Background(s.Palette.Background))
 	TopBar = s.Of(s.Width(s.Fill), s.Height(60), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
-		s.Padding(0, 20), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
+		s.Padding(0, PageSidePadding), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 		s.Background(s.LightDark(s.Hex("#FFFFFF"), s.Hex("#131E21"))), s.NoShrink(true))
 	TopTitle   = s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.NoWrap(true))
 	TopPath    = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoWrap(true), s.MaxWidth(360))
 	ToolScroll = s.Of(s.Grow(1), s.Height(s.Fill), s.MinHeight(0), s.Width(s.Fill))
 	PageCenter = s.Of(s.Width(s.Fill), s.Align(s.Center))
-	Page       = s.Of(s.Width(s.Fill), s.MaxWidth(1380), s.Direction(s.Vertical), s.Gap(18), s.Padding(22, 28, 32, 28))
-	PageNarrow = s.Of(s.Width(s.Fill), s.MaxWidth(1080), s.Direction(s.Vertical), s.Gap(18), s.Padding(22, 28, 32, 28))
+	// PageNarrow 保留独立命名，但左右边距与 Page 严格一致，避免窄页因居中产生额外侧向留白。
+	Page       = s.Of(s.Width(s.Fill), s.MaxWidth(1380), s.Direction(s.Vertical), s.Gap(18), s.Padding(22, PageSidePadding, 32, PageSidePadding))
+	PageNarrow = s.Of(s.Width(s.Fill), s.MaxWidth(1380), s.Direction(s.Vertical), s.Gap(18), s.Padding(22, PageSidePadding, 32, PageSidePadding))
 
 	// 卡片容器
 	ShadowSoft = s.BoxShadow{Y: 1, Blur: 4, Color: s.RGBA(15, 50, 45, 0.05)}
@@ -60,7 +64,8 @@ var (
 	PanelRow = s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(12), s.Wrap(true))
 
 	// 网格
-	StatGrid4    = s.Of(s.Columns(s.Repeat(4, s.Fr(1))), s.Gap(14), s.Width(s.Fill))
+	StatGrid4    = s.Of(s.Columns(s.Repeat(4, s.Fr(1))), s.Gap(12), s.Width(s.Fill))
+	StatCardBox  = s.Of(Card, s.Gap(6), s.Padding(12, 14), s.Radius(13))
 	Grid2        = s.Of(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(14), s.Width(s.Fill), s.Align(s.Start))
 	Grid3        = s.Of(s.Columns(s.Repeat(3, s.Fr(1))), s.Gap(14), s.Width(s.Fill), s.Align(s.Start))
 	FormGrid2    = s.Of(s.Columns(s.Repeat(2, s.Fr(1))), s.GapX(16), s.GapY(12), s.Width(s.Fill), s.Align(s.Start))
@@ -73,7 +78,7 @@ var (
 	Body         = s.Of(s.FontSize(13), s.TextColor(s.Palette.Text), s.LineHeight(1.5))
 	Subtitle     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45))
 	Caption      = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-	StatValue    = s.Of(s.FontSize(27), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.LetterSpacing(-0.5))
+	StatValue    = s.Of(s.FontSize(23), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.LetterSpacing(-0.4))
 	Mono         = s.Of(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.55))
 	CodeBlock    = s.Of(s.Direction(s.Vertical), s.Gap(0), s.Padding(12, 14), s.Radius(10),
 		s.Background(s.Hex("#0F1B1E")), s.BorderWidth(1), s.BorderColor(s.Hex("#22353A")))
@@ -151,6 +156,38 @@ var (
 	// 工作区专用布局
 	WorkspaceSplit   = s.Of(s.Columns(s.Tracks(s.Fixed(272), s.Fr(1))), s.Gap(16), s.Width(s.Fill), s.Align(s.Start))
 	ServiceListGroup = s.Of(s.Width(s.Fill), s.Direction(s.Vertical), s.Gap(8), s.Padding(8, 6))
+
+	ServicesWorkspace = s.Of(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Direction(s.Horizontal),
+		s.Align(s.Stretch), s.Gap(16), s.Padding(0, 0, 20, 0))
+	ServiceListPane = s.Of(s.Width(276), s.NoShrink(true), s.Height(s.Fill), s.Direction(s.Vertical),
+		s.Gap(0), s.Radius(14), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Background(s.Palette.Surface), s.Shadow(ShadowSoft))
+	ServiceListHeader = s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center),
+		s.Justify(s.SpaceBetween), s.Padding(12, 14), s.Gap(8))
+	ServiceDetailScroll = s.Of(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+
+	// 项目概览主内容网格（左右卡片等高拉伸）
+	OverviewMainGrid    = s.Of(s.Columns(s.Tracks(s.Fr(1.45), s.Fr(1))), s.Gap(18), s.Width(s.Fill), s.Align(s.Stretch))
+	OverviewCard        = s.Of(Card, s.Grow(1), s.Gap(14))
+	OverviewServiceGrid = s.Of(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(12), s.Width(s.Fill), s.Align(s.Stretch))
+	OverviewServiceItem = s.Of(CardTight, s.Gap(10), s.Padding(13, 14), s.Radius(12), s.Cursor(s.CursorPointer),
+		s.Hover(s.BorderColor(s.Palette.Accent), s.Background(s.LightDark(s.Hex("#FAFEFD"), s.Hex("#162A29")))))
+	SoftStrip = s.Of(s.Width(s.Fill), s.Direction(s.Vertical), s.Gap(6), s.Padding(12, 14), s.Radius(12),
+		s.Background(s.LightDark(s.Hex("#F2FAF7"), s.Hex("#142A25"))),
+		s.BorderWidth(1), s.BorderColor(s.LightDark(s.Hex("#DDF1EA"), s.Hex("#1E423A"))))
+	MiniStatGrid = s.Of(s.Columns(s.Repeat(3, s.Fr(1))), s.Gap(8), s.Width(s.Fill), s.Align(s.Stretch))
+	MiniStatBox  = s.Of(s.Direction(s.Vertical), s.Gap(4), s.Padding(10, 12), s.Radius(10),
+		s.Background(s.LightDark(s.Hex("#F5F9F8"), s.Hex("#182A2D"))))
+
+	// 通用分段标签（Segmented）：选中项主色背景 + 纯白文字（各页面统一复用）
+	TabTrack = s.Of(s.Padding(5), s.Gap(6), s.Radius(12), s.BorderWidth(1),
+		s.BorderColor(s.Palette.Border),
+		s.Background(s.LightDark(s.Hex("#ECF4F2"), s.Hex("#101C1F"))))
+	TabItem = s.Of(s.Padding(8, 16), s.Radius(9), s.FontSize(13), s.FontWeight(s.Medium),
+		s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.LightDark(s.Hex("#DFEFEA"), s.Hex("#1C3336"))), s.TextColor(s.Palette.Text)),
+		s.Checked(s.Background(s.Palette.Accent), s.TextColor(s.Hex("#FFFFFF")), s.FontWeight(s.Semibold),
+			s.Shadow(s.BoxShadow{Y: 2, Blur: 8, Spread: -1, Color: s.RGBA(13, 148, 136, 0.34)})))
 )
 
 // LightTheme 返回小清新浅色主题：薄荷青强调色 + 柔和冷灰背景。

@@ -44,7 +44,11 @@ func ValidatePage(st *State) {
 
 			components.Card(func() {
 				components.CardHeader("静态配置诊断", "修改任意图形表单或源码后实时更新，点击「定位服务」可直接跳转编辑", func() {
-					ui.Segmented(filter, "全部", "仅错误", "警告与提示").Label("诊断级别筛选")
+					seg := ui.Segmented(filter, "全部", "仅错误", "警告与提示")
+					seg.Style(styles.TabTrack).Label("诊断级别筛选")
+					for i := 0; i < 3; i++ {
+						seg.Choice(i).Style(styles.TabItem)
+					}
 				})
 				components.Divider()
 				ui.Column().Style(s.Gap(4)).Children(func() {

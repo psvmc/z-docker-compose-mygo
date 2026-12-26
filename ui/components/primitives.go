@@ -96,10 +96,10 @@ func IconTile(iconSVG *ui.SVG, tone string) ui.Element {
 
 // StatCard 是仪表盘统计卡片。
 func StatCard(iconSVG *ui.SVG, label string, value *ui.Memo[int], footnote, tone string) ui.Element {
-	return ui.Column().Style(styles.Card, s.Gap(10), s.Padding(16)).Children(func() {
+	return ui.Column().Style(styles.StatCardBox).Children(func() {
 		ui.Row().Style(styles.PanelRow, s.Wrap(false)).Children(func() {
 			ui.Text(label).Style(styles.Subtitle, s.FontWeight(s.Medium))
-			IconTile(iconSVG, tone)
+			IconTile(iconSVG, tone).Style(s.Width(32), s.Height(32), s.Radius(9))
 		})
 		ui.Textf("%d", value).Style(styles.StatValue)
 		ui.Text(footnote).Style(styles.Caption)

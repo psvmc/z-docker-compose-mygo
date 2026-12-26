@@ -1,8 +1,6 @@
 package pages
 
 import (
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -12,78 +10,58 @@ import (
 	"compose-studio/ui/styles"
 )
 
-// ServicesPage 是服务编排工作台：左侧服务检索列表 + 右侧分组图形化编辑器。
+// ServicesPage 是服务编排工作台：左右两栏各自内部滚动，不使用页面整体滚动。
 func ServicesPage(st *State) {
-	filtered := ui.NewMemoFunc(func() []model.Service {
-		q := strings.ToLower(strings.TrimSpace(st.ServiceSearch.Get()))
-		out := []model.Service{}
-		for _, svc := range st.Project.Get().Services {
-			if q == "" || strings.Contains(strings.ToLower(svc.Name), q) ||
-				strings.Contains(strings.ToLower(svc.Image), q) || strings.Contains(strings.Join(svc.Ports, " "), q) {
-				out = append(out, svc)
-			}
-		}
-		return out
-	}, nil)
-
-	PageScroll(func() {
-		ui.Column().Style(styles.Page).Children(func() {
-			components.SectionHeader("服务编排", "通过表单维护镜像、端口、环境变量、挂载、依赖与健康检查，修改自动汇总为合规 YAML。", func() {
-				components.PrimaryIcon(components.Plus, "新建服务", func() {
-					st.NewSvcName.Set("")
-					st.NewSvcImage.Set("nginx:1.27-alpine")
-					st.NewServiceOpen.Set(true)
-				})
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Direction(s.Vertical), s.Gap(14),
+		s.Padding(18, styles.PageSidePadding, 0, styles.PageSidePadding)).Children(func() {
+		components.SectionHeader("服务编排", "通过表单维护镜像、端口、环境变量、挂载、依赖与健康检查，修改自动汇总为合规 YAML。", func() {
+			components.SecondaryIcon(components.Topology, "依赖拓扑", func() { st.Router.Push("/topology") })
+			components.PrimaryIcon(components.Plus, "新建服务", func() {
+				st.NewSvcName.Set("")
+				st.NewSvcImage.Set("nginx:1.27-alpine")
+				st.NewServiceOpen.Set(true)
 			})
+		})
 
-			ui.Row().Style(styles.ToolbarCard).Children(func() {
-				ui.Row().Style(s.Grow(1), s.MinWidth(260), s.Align(s.Center)).Children(func() {
-					ui.TextInput(st.ServiceSearch).Search().Placeholder("搜索服务名称、镜像或端口…").Label("搜索服务").
-						Style(styles.Input, s.MaxWidth(420))
-				})
-				ui.Row().Style(styles.RowNoWrap).Children(func() {
-					ui.Text(func() string {
-						return "显示 " + itoa(len(filtered.Get())) + " / " + itoa(st.ServiceCount.Get()) + " 个服务"
-					}).Style(styles.Caption)
-					components.SecondaryBtn("依赖拓扑", func() { st.Router.Push("/topology") })
-				})
-			})
-
-			ui.Column().Style(styles.WorkspaceSplit).Children(func() {
-				components.ListCard(func() {
-					ui.Row().Style(styles.Row, s.Padding(8, 6)).Children(func() {
+		ui.Row().Style(styles.ServicesWorkspace).Children(func() {
+			// 左侧：固定宽度、独立滚动的服务列表
+			ui.Column().Style(styles.ServiceListPane).Children(func() {
+				ui.Row().Style(styles.ServiceListHeader).Children(func() {
+					ui.Row().Style(styles.RowNoWrap).Children(func() {
 						ui.Icon(components.Boxes).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.TextMuted))
 						ui.Text("服务列表").Style(styles.Subtitle, s.FontWeight(s.Semibold))
 					})
-					components.Divider()
-					ui.Show(func() bool { return len(filtered.Get()) == 0 }, func() {
-						ui.Column().Style(s.Padding(14, 6)).Children(func() {
-							ui.Text("没有匹配的服务").Style(styles.Subtitle)
-							components.GhostBtn("清空搜索条件", func() { st.ServiceSearch.Set("") })
-						})
-					})
+					components.ChipFunc(func() string { return itoa(st.ServiceCount.Get()) + " 项" })
+				})
+				components.Divider()
+				ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 					ui.Column().Style(styles.ServiceListGroup).Children(func() {
-						ui.For(filtered, func(s model.Service) string { return s.Name }, func(svc model.Service) {
+						ui.For(func() []model.Service { return st.Project.Get().Services }, func(s model.Service) string { return s.Name }, func(svc model.Service) {
 							serviceListItem(st, svc)
 						})
 					})
 				})
+			})
 
-				ui.Column().Style(s.Gap(14), s.MinWidth(0)).Children(func() {
-					ui.Dynamic(func() {
-						st.FormVersion.Get()
-						p := service.ParseCompose(st.DocYAML.Peek())
-						if len(p.Services) == 0 {
-							components.EmptyState(components.Boxes, "当前编排还没有服务", "新建一个服务或前往模板中心选择成熟架构。", func() {
-								components.PrimaryIcon(components.Plus, "立即新建服务", func() { st.NewServiceOpen.Set(true) })
-							})
-							return
-						}
-						svc, ok := service.FindService(p, st.SelectedService.Peek())
-						if !ok {
-							svc = p.Services[0]
-						}
-						renderServiceDetail(st, p, svc)
+			// 右侧：独立滚动的服务配置详情
+			ui.ScrollView().Style(styles.ServiceDetailScroll).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 2, 24, 2)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(1120), s.Gap(14)).Children(func() {
+						ui.Dynamic(func() {
+							st.FormVersion.Get()
+							p := service.ParseCompose(st.DocYAML.Peek())
+							if len(p.Services) == 0 {
+								components.EmptyState(components.Boxes, "当前编排还没有服务", "新建一个服务或前往模板中心选择成熟架构。", func() {
+									components.PrimaryIcon(components.Plus, "立即新建服务", func() { st.NewServiceOpen.Set(true) })
+								})
+								return
+							}
+							svc, ok := service.FindService(p, st.SelectedService.Peek())
+							if !ok {
+								svc = p.Services[0]
+							}
+							renderServiceDetail(st, p, svc)
+						})
 					})
 				})
 			})
@@ -138,7 +116,11 @@ func renderServiceDetail(st *State, proj model.Project, svc model.Service) {
 		})
 	})
 
-	ui.Segmented(tab, "基础配置", "端口与网络", "环境变量", "存储与依赖", "健康与资源", "标签与高级").Label("服务配置分类")
+	seg := ui.Segmented(tab, "基础配置", "端口与网络", "环境变量", "存储与依赖", "健康与资源", "标签与高级")
+	seg.Style(styles.TabTrack).Label("服务配置分类")
+	for i := 0; i < 6; i++ {
+		seg.Choice(i).Style(styles.TabItem)
+	}
 	ui.TabPanels(tab,
 		func() { basicServicePanel(st, svc) },
 		func() { portsNetworksPanel(st, proj, svc) },

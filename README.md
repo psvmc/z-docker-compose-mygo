@@ -2,7 +2,7 @@
 
 商业级 **Docker Compose 可视化编排与配置管理**桌面客户端。使用 **MyGo 原生 UI**（纯 Go 视图、GPU 绘制，不使用 WebView / HTML / JavaScript）构建，将 Compose YAML 实时解析为直观的仪表盘、分层依赖拓扑和分组图形表单，同时提供源码级编辑、静态诊断、Docker Compose 官方 CLI 运维、版本快照与内置模板中心。
 
-当前版本：`v1.0.1`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `ZCompose v1.0.0`）。
+当前版本：`v1.0.2`（由根目录 `version.go` 的 `Version` 常量统一管理，与 `mygo.json` 中的 `version` 保持一致，窗口标题与界面显示为 `ZCompose v1.0.0`）。
 
 ## 功能亮点
 
@@ -59,6 +59,7 @@
 │   ├── components/         # 公共组件（按钮、卡片、标签、KV/列表编辑器、图标）
 │   └── pages/              # 页面视图（View）、共享响应式状态 State 与异步回写逻辑
 ├── resources/icon.png      # 应用图标（512x512）
+├── docs/ui-design.md       # UI 视觉与工程设计规范文档
 ├── scripts/                # 开发与打包脚本
 ├── dist/                   # 打包输出目录（gitignore 忽略）
 └── .github/workflows/release.yml  # GitHub 标签发布工作流
