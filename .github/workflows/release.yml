@@ -1,141 +1,40 @@
-name: Release
+name: Recovery v1.0.8 Intel macOS
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  check-tag:
-    runs-on: ubuntu-latest
+  macos-universal:
+    runs-on: macos-15-intel
     steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
-      - name: 校验标签、version.go 与 mygo.json 版本一致
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v1.0.8
+          persist-credentials: false
+      - name: Verify release source
         run: |
-          JSON_VER="$(jq -r .version mygo.json)"
-          GO_VER="$(grep -E '^const Version = ' version.go | sed -E 's/.*"([^"]+)".*/\1/')"
-          echo "tag=${GITHUB_REF_NAME} json=${JSON_VER} go=${GO_VER}"
-          test "${JSON_VER}" = "${GO_VER}"
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            test "${GITHUB_REF_NAME}" = "v${JSON_VER}"
-            UPDATES_REPO="$(jq -r .updates.github mygo.json)"
-            test "${UPDATES_REPO}" = "${GITHUB_REPOSITORY}" || {
-              echo "mygo.json 中 updates.github (${UPDATES_REPO}) 与当前仓库 (${GITHUB_REPOSITORY}) 不一致"
-              exit 1
-            }
-          fi
-      - name: 准备草稿 Release（仅标签推送）
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
-              --draft --verify-tag --title "${GITHUB_REF_NAME}" --generate-notes
-          fi
-
-  build:
-    needs: check-tag
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Windows-amd64, os: windows-latest, platform: "windows/amd64", installer_check: "dist/windows-amd64/*-setup-*-amd64.exe" }
-          - { name: macOS-universal, os: macos-latest, platform: "darwin/universal", installer_check: "dist/darwin-universal/*.dmg" }
-          - { name: Linux-amd64, os: ubuntu-latest, platform: "linux/amd64", installer_check: "dist/linux-amd64/*.deb" }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
-      - name: 安装 Go 1.27 工具链
-        uses: actions/setup-go@v5
+          test "$(git rev-parse HEAD)" = c8dcc7a1227465827b133fe59b952d97da7cdf36
+          test "$(jq -r .version mygo.json)" = 1.0.8
+      - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-      - name: 运行单元测试与原生 UI 检查
-        shell: bash
-        run: |
-          export GOTOOLCHAIN=auto
-          go test ./service ./repository ./model ./util
-          go tool mygo vet
-      - name: 安装 NSIS（仅 Windows，当前用户安装包）
-        if: matrix.name == 'Windows-amd64'
-        run: choco install nsis -y --no-progress
-      - name: 使用 MyGo 构建平台产物与签名更新包
-        shell: bash
+      - name: Test and build the signed macOS universal release
         env:
-          GOTOOLCHAIN: auto
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
-          go tool mygo build -platform "${{ matrix.platform }}"
-      - name: 核对安装包产物存在
-        shell: bash
-        run: |
-          shopt -s nullglob
-          files=( ${{ matrix.installer_check }} )
-          echo "产物数量：${#files[@]}"
-          ls -lh dist
-          test "${#files[@]}" -gt 0
-      - name: 保存构建产物供统一上传
-        uses: actions/upload-artifact@v4
+          go test ./service ./repository ./model ./util
+          go tool mygo vet
+          go tool mygo build -platform darwin/universal
+          test -s dist/darwin-universal/z-compose-1.0.8.dmg
+          test -n "$(find dist -type f -name update-darwin-universal.json -print -quit)"
+          test -s dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ matrix.name }}
+          name: dist-macOS-universal
           path: dist/
           if-no-files-found: error
-
-  upload:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: 下载三平台构建产物
-        uses: actions/download-artifact@v4
-        with:
-          pattern: dist-*
-          path: artifacts
-      - name: 汇总产物与合并 SHA256SUMS
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p _release
-          find artifacts -type f \
-            -regextype posix-extended \
-            -regex '.*/([^/]*-setup-[^/]*-amd64\.exe|[^/]*\.tar\.gz|[^/]*\.deb|[^/]*\.rpm|[^/]*\.dmg|install\.ps1|install\.sh|update-[^/]*\.json)' \
-            -exec cp --update=none {} _release/ \;
-          cat artifacts/*/SHA256SUMS | sort -u -k2,2 > _release/SHA256SUMS
-          echo "即将上传的文件："
-          ls -lh _release
-          JSON_VER="${GITHUB_REF_NAME#v}"
-          test -f "_release/z-compose-setup-${JSON_VER}-amd64.exe"
-          test -f "_release/z-compose-${JSON_VER}.dmg"
-          test -f "_release/update-windows-amd64.json"
-      - name: 一次性上传并覆盖草稿 Release 资产（避免并发同名冲突）
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --clobber _release/*
-          gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name'
-
-  publish:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: upload
-    runs-on: ubuntu-latest
-    steps:
-      - name: 发布正式 Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false
-          gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json url,isDraft
