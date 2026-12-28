@@ -73,18 +73,18 @@ func serviceListItem(st *State, svc model.Service) {
 	ui.Column().Style(styles.CardTight, styles.CardHover, s.Radius(10), s.Cursor(s.CursorPointer),
 		s.When(func() bool { return st.SelectedService.Get() == svc.Name }, styles.SelectedCard)).
 		OnClick(func() { st.SelectService(svc.Name) }).Children(func() {
-		ui.Row().Style(styles.RowNoWrap, s.Justify(s.SpaceBetween)).Children(func() {
-			ui.Text(svc.Name).Style(styles.Body, s.FontWeight(s.Semibold), s.NoWrap(true))
-			ui.Icon(components.ChevronRight).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(styles.RowNoWrap, s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
+			ui.Text(svc.Name).Style(styles.Body, s.FontWeight(s.Semibold), styles.CompactText).TooltipTruncated()
+			ui.Icon(components.ChevronRight).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
 		})
-		ui.Text(imageOrBuild(svc)).Style(styles.Caption, s.SingleLine(true))
+		ui.Text(imageOrBuild(svc)).Style(styles.Caption, styles.CompactText).TooltipTruncated()
 		if len(svc.Ports) > 0 {
-			ui.Row().Style(styles.Row, s.Gap(4)).Children(func() {
+			ui.Row().Style(styles.Row, s.Width(s.Fill), s.MinWidth(0), s.Gap(4)).Children(func() {
 				for i, p := range svc.Ports {
 					if i >= 2 {
 						break
 					}
-					ui.Text(p).Style(styles.PortChip)
+					components.PortChip(p)
 				}
 			})
 		}
@@ -94,18 +94,18 @@ func serviceListItem(st *State, svc model.Service) {
 func renderServiceDetail(st *State, proj model.Project, svc model.Service) {
 	tab := ui.NewSignal(0)
 	components.CardTight(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(12), s.Wrap(true)).Children(func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(12), s.Wrap(true)).Children(func() {
+		ui.Row().Style(styles.PanelRow, s.Wrap(false)).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(12), s.Grow(1), s.MinWidth(0)).Children(func() {
 				components.IconTile(components.Boxes, "accent")
-				ui.Column().Style(s.Gap(3)).Children(func() {
-					ui.Row().Style(styles.RowNoWrap).Children(func() {
-						ui.Text(svc.Name).Style(styles.PageTitle).Style(s.FontSize(19))
-						components.StatusPill(restartLabel(svc.Restart), "accent")
+				ui.Column().Style(s.Gap(3), s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Row().Style(styles.Row, s.Width(s.Fill)).Children(func() {
+						ui.Text(svc.Name).Style(styles.PageTitle, s.FontSize(19), styles.CompactText).TooltipTruncated()
+						components.StatusPill(restartLabel(svc.Restart), "accent").Style(s.MaxWidth(s.Fill), s.MinWidth(0))
 					})
-					ui.Text(imageOrBuild(svc)).Style(styles.Subtitle)
+					ui.Text(imageOrBuild(svc)).Style(styles.Subtitle, styles.CompactText).TooltipTruncated()
 				})
 			})
-			ui.Row().Style(styles.Row, s.Gap(6)).Children(func() {
+			ui.Row().Style(styles.RowNoWrap, s.Gap(6), s.NoShrink(true)).Children(func() {
 				components.SecondaryIcon(components.Copy, "复制", func() { st.OpenDuplicateDialog(svc.Name) })
 				components.SecondaryIcon(components.FileCode, "YAML", func() {
 					st.SyncYAMLDraft()
@@ -115,6 +115,8 @@ func renderServiceDetail(st *State, proj model.Project, svc model.Service) {
 			})
 		})
 	})
+
+	serviceAnchorReferences(proj, svc.Name)
 
 	seg := ui.Segmented(tab, "基础配置", "端口与网络", "环境变量", "存储与依赖", "健康与资源", "标签与高级")
 	seg.Style(styles.TabTrack).Label("服务配置分类")

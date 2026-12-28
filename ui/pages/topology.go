@@ -151,15 +151,15 @@ func topoServiceCard(st *State, svc model.Service, x, y float32) {
 	ui.Column().Style(styles.TopoCard, s.Position(s.Absolute), s.Left(x), s.Top(y),
 		s.When(func() bool { return st.SelectedService.Get() == svc.Name }, styles.SelectedCard)).
 		Label("编辑服务 " + svc.Name).Tooltip("点击进入服务图形编辑").OnClick(func() { st.GoService(svc.Name) }).Children(func() {
-		ui.Row().Style(styles.RowNoWrap, s.Justify(s.SpaceBetween)).Children(func() {
-			ui.Row().Style(styles.RowNoWrap).Children(func() {
-				ui.Icon(components.Boxes).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
-				ui.Text(svc.Name).Style(styles.CardTitle)
+		ui.Row().Style(styles.RowNoWrap, s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
+			ui.Row().Style(styles.RowNoWrap, s.MinWidth(0)).Children(func() {
+				ui.Icon(components.Boxes).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(s.Palette.Accent))
+				ui.Text(svc.Name).Style(styles.CardTitle, styles.CompactText).TooltipTruncated()
 			})
-			ui.Icon(components.ChevronRight).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+			ui.Icon(components.ChevronRight).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
 		})
-		ui.Text(imageOrBuild(svc)).Style(styles.Caption, s.SingleLine(true))
-		ui.Row().Style(styles.Row, s.Gap(4)).Children(func() {
+		ui.Text(imageOrBuild(svc)).Style(styles.Caption, styles.CompactText).TooltipTruncated()
+		ui.Row().Style(styles.Row, s.Width(s.Fill), s.MinWidth(0), s.Gap(4)).Children(func() {
 			if len(svc.Ports) == 0 {
 				components.Chip("内部网络服务")
 			}
@@ -167,7 +167,7 @@ func topoServiceCard(st *State, svc model.Service, x, y float32) {
 				if i >= 2 {
 					break
 				}
-				ui.Text(p).Style(styles.PortChip)
+				components.PortChip(p)
 			}
 		})
 		ui.Box().Style(s.Grow(1))
@@ -175,7 +175,7 @@ func topoServiceCard(st *State, svc model.Service, x, y float32) {
 		if len(svc.DependsOn) > 0 {
 			depText = "依赖：" + joinShort(svc.DependsOn, 3)
 		}
-		ui.Text(depText).Style(styles.Caption, s.SingleLine(true))
+		ui.Text(depText).Style(styles.Caption, styles.CompactText).TooltipTruncated()
 	})
 }
 

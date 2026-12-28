@@ -34,14 +34,22 @@ func docRoot(doc *yaml.Node) *yaml.Node {
 }
 
 func marshalRoot(doc *yaml.Node) (string, error) {
+	out, err := marshalYAML(doc)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out) + "\n", nil
+}
+
+func marshalYAML(n *yaml.Node) (string, error) {
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
-	if err := enc.Encode(doc); err != nil {
+	if err := enc.Encode(n); err != nil {
 		return "", util.WrapError(err, "无法生成 YAML 文本")
 	}
 	_ = enc.Close()
-	return strings.TrimSpace(buf.String()) + "\n", nil
+	return buf.String(), nil
 }
 
 func mapGet(m *yaml.Node, key string) *yaml.Node {

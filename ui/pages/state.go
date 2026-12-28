@@ -83,15 +83,16 @@ type State struct {
 
 	Router *ui.Router
 
-	DocYAML     *ui.Signal[string]
-	SavedYAML   *ui.Signal[string]
-	EnvContent  *ui.Signal[string]
-	SavedEnv    *ui.Signal[string]
-	EnvPath     *ui.Signal[string]
-	FilePath    *ui.Signal[string]
-	ProjectName *ui.Signal[string]
-	YAMLDraft   *ui.Signal[string]
-	FormVersion *ui.Signal[int]
+	DocYAML       *ui.Signal[string]
+	SavedYAML     *ui.Signal[string]
+	EnvContent    *ui.Signal[string]
+	SavedEnv      *ui.Signal[string]
+	EnvPath       *ui.Signal[string]
+	FilePath      *ui.Signal[string]
+	ReloadingFile *ui.Signal[bool]
+	ProjectName   *ui.Signal[string]
+	YAMLDraft     *ui.Signal[string]
+	FormVersion   *ui.Signal[int]
 
 	SelectedService *ui.Signal[string]
 	ServiceSearch   *ui.Signal[string]
@@ -154,6 +155,7 @@ type State struct {
 	CanRedo   *ui.Signal[bool]
 
 	pendingConfirm     func()
+	skipStartupRestore bool
 	allowClose         bool
 	confirmDestructive bool
 	dockerCancel       context.CancelFunc
@@ -171,6 +173,7 @@ func NewState(store *repository.Store) *State {
 		SavedEnv:         ui.NewSignal("DB_PASSWORD=local_dev_password\n"),
 		EnvPath:          ui.NewSignal(""),
 		FilePath:         ui.NewSignal(""),
+		ReloadingFile:    ui.NewSignal(false),
 		ProjectName:      ui.NewSignal("demo-workspace"),
 		YAMLDraft:        ui.NewSignal(starterYAML),
 		FormVersion:      ui.NewSignal(0),
@@ -276,6 +279,7 @@ func (st *State) Init(c *ui.Context, win *mygo.Window) {
 	st.Win = win
 	st.BindWindowCloseGuard()
 	st.RefreshLocalData()
+	st.reopenLastProject()
 	st.CheckDockerAsync()
 }
 

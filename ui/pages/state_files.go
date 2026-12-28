@@ -24,6 +24,7 @@ func yamlFilters() []mygo.FileFilter {
 
 // OpenDialog 弹出系统文件选择框，在 goroutine 中读取与解析。
 func (st *State) OpenDialog() {
+	st.skipStartupRestore = true
 	st.ConfirmUnsavedThen(func() {
 		go func() {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
@@ -39,16 +40,9 @@ func (st *State) OpenDialog() {
 				return
 			}
 			path := paths[0]
-			content, err := service.ReadComposeFile(path)
+			content, envText, err := readProjectFiles(path)
 			if err != nil {
 				msg := util.Message(err)
-				st.post(func() { st.Notify("error", msg) })
-				return
-			}
-			_, envText, _ := service.ReadEnvFile(filepath.Dir(path))
-			p := service.ParseCompose(content)
-			if p.ParseErr != "" {
-				msg := "文件解析失败：" + p.ParseErr
 				st.post(func() { st.Notify("error", msg) })
 				return
 			}
@@ -59,9 +53,10 @@ func (st *State) OpenDialog() {
 
 // LoadPathAsync 从最近记录或拖拽路径异步加载文件；记录对应文件已丢失时给出可操作的中文提示。
 func (st *State) LoadPathAsync(path string) {
+	st.skipStartupRestore = true
 	st.ConfirmUnsavedThen(func() {
 		go func() {
-			content, err := service.ReadComposeFile(path)
+			content, envText, err := readProjectFiles(path)
 			if err != nil {
 				var biz *util.BizError
 				if errors.As(err, &biz) && biz.Code == "FILE_NOT_FOUND" {
@@ -77,19 +72,112 @@ func (st *State) LoadPathAsync(path string) {
 				st.post(func() { st.Notify("error", msg) })
 				return
 			}
-			_, envText, _ := service.ReadEnvFile(filepath.Dir(path))
-			p := service.ParseCompose(content)
-			if p.ParseErr != "" {
-				msg := "无法解析文件：" + p.ParseErr
-				st.post(func() { st.Notify("error", msg) })
-				return
-			}
 			st.post(func() { st.applyLoaded(path, content, envText) })
 		}()
 	})
 }
 
+func readProjectFiles(path string) (string, string, error) {
+	content, err := readProjectYAML(path)
+	if err != nil {
+		return "", "", err
+	}
+	_, envText, _ := service.ReadEnvFile(filepath.Dir(path))
+	return content, envText, nil
+}
+
+func readProjectYAML(path string) (string, error) {
+	content, err := service.ReadComposeFile(path)
+	if err != nil {
+		return "", err
+	}
+	if p := service.ParseCompose(content); p.ParseErr != "" {
+		return "", util.NewError("YAML_SYNTAX", "无法解析文件："+p.ParseErr, nil)
+	}
+	return content, nil
+}
+
+// ReloadFile reads the current project's configuration from disk.
+func (st *State) ReloadFile() {
+	path := st.FilePath.Peek()
+	if path == "" || st.ReloadingFile.Peek() {
+		return
+	}
+	reload := func() {
+		if st.FilePath.Peek() != path {
+			return
+		}
+		currentYAML, currentEnv, draft := st.DocYAML.Peek(), st.EnvContent.Peek(), st.YAMLDraft.Peek()
+		savedYAML, savedEnv := st.SavedYAML.Peek(), st.SavedEnv.Peek()
+		st.ReloadingFile.Set(true)
+		go func() {
+			content, err := readProjectYAML(path)
+			var envText string
+			if err == nil {
+				_, envText, err = service.ReadEnvFile(filepath.Dir(path))
+			}
+			st.post(func() {
+				st.ReloadingFile.Set(false)
+				if st.FilePath.Peek() != path {
+					return
+				}
+				if err != nil {
+					st.Notify("error", "刷新失败："+util.Message(err))
+					return
+				}
+				if st.DocYAML.Peek() != currentYAML || st.EnvContent.Peek() != currentEnv || st.YAMLDraft.Peek() != draft ||
+					st.SavedYAML.Peek() != savedYAML || st.SavedEnv.Peek() != savedEnv {
+					st.Notify("info", "刷新期间编辑内容已变化，请重新刷新")
+					return
+				}
+				if content != currentYAML || envText != currentEnv || draft != content || st.Dirty.Peek() {
+					st.setProjectFiles(path, content, envText, st.SelectedService.Peek())
+				}
+				st.Notify("ok", "已重新加载 "+filepath.Base(path))
+			})
+		}()
+	}
+	if st.YAMLDraft.Peek() != st.DocYAML.Peek() {
+		st.AskConfirm("重新加载本地文件？", "刷新会丢弃未保存的编辑和未应用的 YAML 源码草稿。", reload)
+		return
+	}
+	st.ConfirmUnsavedThen(reload)
+}
+
+func (st *State) reopenLastProject() {
+	if st.Store == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		path, err := st.Store.LastOpenedPath(ctx)
+		if err != nil || path == "" {
+			return
+		}
+		content, envText, err := readProjectFiles(path)
+		st.post(func() {
+			if st.skipStartupRestore || st.FilePath.Peek() != "" || st.Dirty.Peek() || st.YAMLDraft.Peek() != st.DocYAML.Peek() {
+				return
+			}
+			if err != nil {
+				st.Notify("warning", "无法恢复上次打开的文件 "+filepath.Base(path)+"："+util.Message(err))
+				return
+			}
+			st.applyLoaded(path, content, envText)
+		})
+	}()
+}
+
 func (st *State) applyLoaded(path, content, envText string) {
+	count := st.setProjectFiles(path, content, envText, "")
+	st.Router.Replace("/overview")
+	st.Notify("ok", "已打开 "+filepath.Base(path)+"，共加载 "+itoa(count)+" 个服务")
+	st.persistTouchRecent()
+	st.RefreshSnapshots()
+}
+
+func (st *State) setProjectFiles(path, content, envText, selection string) int {
 	st.FilePath.Set(path)
 	st.DocYAML.Set(content)
 	st.SavedYAML.Set(content)
@@ -106,16 +194,15 @@ func (st *State) applyLoaded(path, content, envText string) {
 		name = strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), ".yaml"), ".yml")
 	}
 	st.ProjectName.Set(util.ComposeProjectName(name))
-	if len(p.Services) > 0 {
-		st.SelectedService.Set(p.Services[0].Name)
-	} else {
-		st.SelectedService.Set("")
+	if _, ok := service.FindService(p, selection); !ok {
+		selection = ""
+		if len(p.Services) > 0 {
+			selection = p.Services[0].Name
+		}
 	}
+	st.SelectedService.Set(selection)
 	st.FormVersion.Update(func(v int) int { return v + 1 })
-	st.Router.Replace("/overview")
-	st.Notify("ok", "已打开 "+filepath.Base(path)+"，共加载 "+itoa(len(p.Services))+" 个服务")
-	st.persistTouchRecent()
-	st.RefreshSnapshots()
+	return len(p.Services)
 }
 
 // Save 保存当前配置；未命名项目自动弹出另存对话框。
@@ -125,6 +212,7 @@ func (st *State) Save() { st.save(false) }
 func (st *State) SaveAs() { st.save(true) }
 
 func (st *State) save(pickPath bool) {
+	st.skipStartupRestore = true
 	go func() {
 		path := st.FilePath.Peek()
 		if path == "" || pickPath {

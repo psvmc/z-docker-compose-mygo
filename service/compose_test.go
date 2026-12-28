@@ -1,6 +1,7 @@
 package service
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -53,6 +54,123 @@ func TestParseAndPreserveUnknownFields(t *testing.T) {
 	p2 := ParseCompose(out)
 	if _, ok := FindService(p2, "cache"); !ok {
 		t.Fatal("未找到新增服务")
+	}
+}
+
+func TestComposeAnchorsInStaticDiagnostics(t *testing.T) {
+	src := `x-service: &service
+  image: &image nginx
+  restart: always
+x-common-env: &common-env
+  APP_ENV: prod
+  PRIORITY: common
+  FROM_SHELL:
+x-shared-env: &shared-env
+  <<: *common-env
+  REGION: shared
+x-other-env: &other-env
+  PRIORITY: other
+  REGION: other
+  EXTRA: enabled
+x-logging: &logging
+  driver: json-file
+services:
+  app:
+    restart: "no"
+    <<: *service
+    logging: *logging
+    environment:
+      <<: [*shared-env, *other-env]
+      APP_ENV: stage
+  worker:
+    image: *image
+    environment: *shared-env
+`
+	project, diags := ValidateCompose(src)
+	if project.ParseErr != "" || len(diags) != 1 || diags[0].Severity != "info" {
+		t.Fatalf("配置应通过静态检查: %+v", diags)
+	}
+	app, ok := FindService(project, "app")
+	if !ok || app.Image != "nginx" || app.Restart != "no" || app.LoggingDriver != "json-file" {
+		t.Fatalf("服务合并或日志别名解析失败: %+v", app)
+	}
+	wantEnv := []model.KV{
+		{Key: "APP_ENV", Value: "stage", HasValue: true},
+		{Key: "REGION", Value: "shared", HasValue: true},
+		{Key: "PRIORITY", Value: "common", HasValue: true},
+		{Key: "FROM_SHELL"},
+		{Key: "EXTRA", Value: "enabled", HasValue: true},
+	}
+	if !reflect.DeepEqual(app.Environment, wantEnv) {
+		t.Fatalf("环境变量合并异常: %+v", app.Environment)
+	}
+	worker, ok := FindService(project, "worker")
+	if !ok || worker.Image != "nginx" || len(worker.Environment) != 4 {
+		t.Fatalf("镜像或环境变量别名解析失败: %+v", worker)
+	}
+
+	literalKey := ParseCompose(`services: {app: {image: nginx, environment: {"<<": literal}}}`)
+	app, ok = FindService(literalKey, "app")
+	wantLiteral := []model.KV{{Key: "<<", Value: "literal", HasValue: true}}
+	if !ok || !reflect.DeepEqual(app.Environment, wantLiteral) {
+		t.Fatalf("带引号的键 << 应按普通字符串读取: %+v", app.Environment)
+	}
+}
+
+func TestComposeInvalidAnchorMerges(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		want string
+	}{
+		{`services: {app: {<<: nginx}}`, "必须引用映射"},
+		{`services: {app: &app {<<: *app}}`, "循环引用"},
+	} {
+		p := ParseCompose(tc.src)
+		if !strings.Contains(p.ParseErr, tc.want) {
+			t.Errorf("ParseCompose(%q) 错误为 %q，应包含 %q", tc.src, p.ParseErr, tc.want)
+		}
+	}
+}
+
+func TestUpdateYAMLAnchorPreservesReferences(t *testing.T) {
+	src := `x-default: &default {APP_ENV: prod}
+x-shared: &shared
+  <<: *default
+  FLAG: on
+services:
+  web:
+    image: nginx
+    environment: *shared
+  worker:
+    image: busybox
+    environment:
+      <<: *shared
+      FLAG: off
+`
+	p := ParseCompose(src)
+	shared := p.Anchors[1]
+	if got, err := UpdateYAMLAnchor(src, shared, shared.Definition); err != nil || got != src {
+		t.Fatalf("未修改的锚点不应重写文件: %v", err)
+	}
+	next, err := UpdateYAMLAnchor(src, shared, "<<: *default\nFLAG: stage\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(next, "x-shared: &shared") || strings.Count(next, "*shared") != 2 {
+		t.Fatalf("锚点及别名应保留:\n%s", next)
+	}
+	p = ParseCompose(next)
+	web, _ := FindService(p, "web")
+	worker, _ := FindService(p, "worker")
+	if p.ParseErr != "" || len(web.Environment) != 2 || web.Environment[0].Value != "stage" ||
+		web.Environment[1].Value != "prod" || len(worker.Environment) != 2 || worker.Environment[0].Value != "off" {
+		t.Fatalf("锚点编辑后服务继承异常: %+v", p)
+	}
+
+	for _, invalid := range []string{"FLAG: [", "<<: *missing", "<<: *shared", "null"} {
+		if _, err := UpdateYAMLAnchor(src, shared, invalid); err == nil {
+			t.Errorf("应拒绝无法解析或无法被合并的锚点内容 %q", invalid)
+		}
 	}
 }
 

@@ -83,9 +83,15 @@ func StatusPillFunc(text, tone func() string) ui.Element {
 	})
 }
 
-func Chip(text string) ui.Element { return ui.Text(text).Style(styles.Chip) }
+func Chip(text string) ui.Element { return ui.Text(text).Style(styles.Chip).TooltipTruncated() }
 
-func ChipFunc(text func() string) ui.Element { return ui.Text(text).Style(styles.Chip) }
+func ChipFunc(text func() string) ui.Element {
+	return ui.Text(text).Style(styles.Chip).TooltipTruncated()
+}
+
+func PortChip(port string) ui.Element {
+	return ui.Text(port).Style(styles.PortChip).TruncateMiddle().TooltipTruncated()
+}
 
 func IconTile(iconSVG *ui.SVG, tone string) ui.Element {
 	p := toneOf(tone)

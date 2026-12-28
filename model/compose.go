@@ -70,6 +70,22 @@ type NamedResource struct {
 	Summary  string
 }
 
+// YAMLAnchor 是 YAML 源码中的锚点定义及其直接引用。
+type YAMLAnchor struct {
+	Name       string
+	Path       string
+	Line       int
+	Column     int
+	Definition string
+	References []YAMLAnchorReference
+}
+
+type YAMLAnchorReference struct {
+	Path    string
+	Line    int
+	Service string
+}
+
 // Project 是解析后的 Compose 项目结构。
 type Project struct {
 	Name     string
@@ -79,6 +95,7 @@ type Project struct {
 	Volumes  []NamedResource
 	Configs  []NamedResource
 	Secrets  []NamedResource
+	Anchors  []YAMLAnchor
 	ParseErr string
 }
 

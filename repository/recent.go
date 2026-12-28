@@ -57,6 +57,24 @@ func (s *Store) ListRecent(ctx context.Context, limit int) ([]model.RecentProjec
 	return out, nil
 }
 
+// LastOpenedPath returns the most recent path regardless of pinning.
+func (s *Store) LastOpenedPath(ctx context.Context) (string, error) {
+	if s == nil || s.db == nil {
+		return "", nil
+	}
+	// The stored UTC timestamps have optional fractional seconds. Dropping Z
+	// makes a whole second sort before the same second with a fraction.
+	rows, err := s.db.Query(ctx, `SELECT path FROM recent_projects
+		ORDER BY rtrim(last_opened, 'Z') DESC, id DESC LIMIT 1`)
+	if err != nil {
+		return "", util.NewError("DB_READ", "无法读取上次打开的项目", err)
+	}
+	if len(rows.Values) == 0 || len(rows.Values[0]) == 0 {
+		return "", nil
+	}
+	return asString(rows.Values[0][0]), nil
+}
+
 // TogglePinRecent 切换最近项目的收藏置顶状态。
 func (s *Store) TogglePinRecent(ctx context.Context, path string, pinned bool) error {
 	v := 0

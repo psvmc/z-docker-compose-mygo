@@ -62,8 +62,8 @@ func ValidatePage(st *State) {
 						ui.Row().Style(styles.ListRow).Children(func() {
 							components.StatusPill(levelLabel(d.Severity), tone)
 							ui.Column().Style(s.Gap(3), s.Grow(1), s.MinWidth(0)).Children(func() {
-								ui.Row().Style(styles.RowNoWrap, s.Gap(8)).Children(func() {
-									ui.Text(d.Title).Style(styles.Body, s.FontWeight(s.Semibold))
+								ui.Row().Style(styles.Row, s.Width(s.Fill), s.Gap(8)).Children(func() {
+									ui.Text(d.Title).Style(styles.Body, s.MinWidth(0), s.FontWeight(s.Semibold))
 									if d.Service != "" {
 										components.Chip(d.Service)
 									}
@@ -71,7 +71,7 @@ func ValidatePage(st *State) {
 										components.Chip(d.Field)
 									}
 								})
-								ui.Text(d.Detail).Style(styles.Subtitle)
+								ui.Text(d.Detail).Style(styles.Subtitle, s.MinWidth(0), s.BreakAll(true))
 							})
 							ui.Show(func() bool { return d.Service != "" }, func() {
 								components.SecondaryBtn("定位服务", func() { st.GoService(d.Service) })

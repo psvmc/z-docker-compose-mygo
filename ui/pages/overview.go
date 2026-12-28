@@ -31,35 +31,19 @@ func OverviewPage(st *State) {
 
 func heroCard(st *State) {
 	ui.Column().Style(styles.HeroCard).Children(func() {
-		ui.Row().Style(styles.PanelRow, s.Wrap(false), s.Align(s.Center)).Children(func() {
-			ui.Column().Style(s.Gap(6), s.Grow(1)).Children(func() {
-				ui.Row().Style(styles.RowNoWrap).Children(func() {
-					components.StatusPill("可视化编排", "accent")
-					ui.Show(st.Dirty, func() {
-						components.StatusPill("有未落盘修改", "warn")
-					})
-				})
-				ui.Text(func() string { return st.ProjectName.Get() }).Style(s.FontSize(26), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
-				ui.Text(func() string {
-					if p := st.FilePath.Get(); p != "" {
-						return "文件位置：" + p
-					}
-					return "当前为未落盘草稿 · 支持打开本地 docker-compose.yml、直接拖入文件或使用模板新建"
-				}).Style(styles.Subtitle)
-			})
-			ui.Column().Style(s.Gap(8), s.Align(s.End)).Children(func() {
-				ui.Row().Style(styles.Row, s.Gap(8), s.Wrap(false)).Children(func() {
-					components.SecondaryIcon(components.Folder, "打开文件", st.OpenDialog)
-					recentOpenButton(st)
-					components.SecondaryBtn("另存为", st.SaveAs)
-					components.PrimaryIcon(components.Save, "保存配置", st.Save)
-				})
-				ui.Row().Style(styles.Row, s.Gap(8), s.Wrap(false)).Children(func() {
-					components.GhostBtn("新建空白项目", st.NewBlankProject)
-					components.GhostBtn("浏览模板库", func() { st.Router.Push("/templates") })
-				})
+		ui.Row().Style(styles.RowNoWrap).Children(func() {
+			components.StatusPill("可视化编排", "accent")
+			ui.Show(st.Dirty, func() {
+				components.StatusPill("有未落盘修改", "warn")
 			})
 		})
+		ui.Text(func() string { return st.ProjectName.Get() }).Style(s.FontSize(26), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), styles.CompactText).TooltipTruncated()
+		ui.Text(func() string {
+			if p := st.FilePath.Get(); p != "" {
+				return "文件位置：" + p
+			}
+			return "当前为未落盘草稿 · 支持打开本地 docker-compose.yml、直接拖入文件或使用模板新建"
+		}).Style(styles.Subtitle, styles.CompactText).TruncateMiddle().TooltipTruncated()
 	})
 }
 
@@ -91,20 +75,20 @@ func servicesPreviewCard(st *State) {
 func overviewServiceCard(st *State, svc model.Service) {
 	ui.Column().Style(styles.OverviewServiceItem).Label("编辑服务 " + svc.Name).
 		Tooltip("点击进入 " + svc.Name + " 服务配置").OnClick(func() { st.GoService(svc.Name) }).Children(func() {
-		ui.Row().Style(styles.RowNoWrap, s.Justify(s.SpaceBetween)).Children(func() {
-			ui.Row().Style(styles.RowNoWrap, s.Gap(8)).Children(func() {
-				ui.Icon(components.Boxes).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
-				ui.Text(svc.Name).Style(styles.CardTitle, s.NoWrap(true))
+		ui.Row().Style(styles.RowNoWrap, s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
+			ui.Row().Style(styles.RowNoWrap, s.Gap(8), s.MinWidth(0)).Children(func() {
+				ui.Icon(components.Boxes).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(s.Palette.Accent))
+				ui.Text(svc.Name).Style(styles.CardTitle, styles.CompactText).TooltipTruncated()
 			})
-			ui.Box().Style(s.Width(7), s.Height(7), s.Radius(999), s.Dynamic(func() s.Attr {
+			ui.Box().Style(s.Width(7), s.Height(7), s.NoShrink(true), s.Radius(999), s.Dynamic(func() s.Attr {
 				if svc.Healthcheck.Defined {
 					return s.Background(s.Palette.Success)
 				}
 				return s.Background(s.Palette.BorderStrong)
 			})).Tooltip(healthDotTip(svc))
 		})
-		ui.Text(imageOrBuild(svc)).Style(styles.Caption, s.SingleLine(true))
-		ui.Row().Style(styles.Row, s.Gap(4)).Children(func() {
+		ui.Text(imageOrBuild(svc)).Style(styles.Caption, styles.CompactText).TooltipTruncated()
+		ui.Row().Style(styles.Row, s.Width(s.Fill), s.MinWidth(0), s.Gap(4)).Children(func() {
 			if len(svc.Ports) == 0 {
 				components.Chip("内部服务")
 			}
@@ -112,7 +96,7 @@ func overviewServiceCard(st *State, svc model.Service) {
 				if i >= 2 {
 					break
 				}
-				ui.Text(p).Style(styles.PortChip)
+				components.PortChip(p)
 			}
 			ui.Show(func() bool { return len(svc.Ports) > 2 }, func() {
 				components.Chip("+" + itoa(len(svc.Ports)-2))
@@ -120,14 +104,14 @@ func overviewServiceCard(st *State, svc model.Service) {
 		})
 		ui.Box().Style(s.Grow(1))
 		components.Divider()
-		ui.Row().Style(styles.RowNoWrap, s.Justify(s.SpaceBetween)).Children(func() {
-			ui.Text(func() string { return "重启：" + restartLabel(svc.Restart) }).Style(styles.Caption)
+		ui.Row().Style(styles.RowNoWrap, s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
+			ui.Text("重启："+restartLabel(svc.Restart)).Style(styles.Caption, styles.CompactText).TooltipTruncated()
 			ui.Text(func() string {
 				if len(svc.DependsOn) == 0 {
 					return "无前置依赖 ›"
 				}
 				return "依赖 " + itoa(len(svc.DependsOn)) + " 项 ›"
-			}).Style(styles.Caption)
+			}).Style(styles.Caption, s.NoShrink(true))
 		})
 	})
 }
@@ -203,8 +187,8 @@ func healthSummaryCard(st *State) {
 				ui.Row().Style(styles.RowNoWrap, s.Align(s.Start), s.Gap(8)).Children(func() {
 					components.StatusPill(levelLabel(d.Severity), tone)
 					ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
-						ui.Text(d.Title).Style(styles.Body, s.FontWeight(s.Medium), s.NoWrap(true))
-						ui.Text(d.Detail).Style(styles.Caption, s.MaxLines(2))
+						ui.Text(d.Title).Style(styles.Body, s.FontWeight(s.Medium), styles.CompactText).TooltipTruncated()
+						ui.Text(d.Detail).Style(styles.Caption, s.MinWidth(0), s.MaxLines(2)).TooltipTruncated()
 					})
 				})
 			})

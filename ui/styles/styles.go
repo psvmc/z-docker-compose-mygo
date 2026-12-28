@@ -42,7 +42,7 @@ var (
 	TopBar = s.Of(s.Width(s.Fill), s.Height(60), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
 		s.Padding(0, PageSidePadding), s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border),
 		s.Background(s.LightDark(s.Hex("#FFFFFF"), s.Hex("#131E21"))), s.NoShrink(true))
-	TopTitle   = s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.NoWrap(true))
+	TopTitle   = s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
 	TopPath    = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoWrap(true), s.MaxWidth(360))
 	ToolScroll = s.Of(s.Grow(1), s.Height(s.Fill), s.MinHeight(0), s.Width(s.Fill))
 	PageCenter = s.Of(s.Width(s.Fill), s.Align(s.Center))
@@ -78,6 +78,7 @@ var (
 	Body         = s.Of(s.FontSize(13), s.TextColor(s.Palette.Text), s.LineHeight(1.5))
 	Subtitle     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.45))
 	Caption      = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	CompactText  = s.Of(s.MinWidth(0), s.MaxWidth(s.Fill), s.SingleLine(true))
 	StatValue    = s.Of(s.FontSize(23), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.LetterSpacing(-0.4))
 	Mono         = s.Of(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.55))
 	CodeBlock    = s.Of(s.Direction(s.Vertical), s.Gap(0), s.Padding(12, 14), s.Radius(10),
@@ -130,10 +131,10 @@ var (
 
 	// 图标与标签
 	IconBox = s.Of(s.Width(36), s.Height(36), s.Radius(10), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
-	Chip    = s.Of(s.Padding(2, 8), s.Radius(6), s.FontSize(11), s.FontWeight(s.Medium),
-		s.Background(s.LightDark(s.Hex("#EFF5F4"), s.Hex("#1E2E31"))), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
-	PortChip = s.Of(s.Padding(3, 8), s.Radius(6), s.FontSize(11), s.Font("monospace"),
-		s.Background(s.LightDark(s.Hex("#E6F6F2"), s.Hex("#143831"))), s.TextColor(s.LightDark(s.Hex("#0F766E"), s.Hex("#5EEAD4"))), s.NoWrap(true))
+	Chip    = s.Of(CompactText, s.Padding(2, 8), s.Radius(6), s.FontSize(11), s.FontWeight(s.Medium),
+		s.Background(s.LightDark(s.Hex("#EFF5F4"), s.Hex("#1E2E31"))), s.TextColor(s.Palette.TextMuted))
+	PortChip = s.Of(CompactText, s.Padding(3, 8), s.Radius(6), s.FontSize(11), s.Font("monospace"),
+		s.Background(s.LightDark(s.Hex("#E6F6F2"), s.Hex("#143831"))), s.TextColor(s.LightDark(s.Hex("#0F766E"), s.Hex("#5EEAD4"))))
 	SelectListItem = s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.SpaceBetween),
 		s.Padding(10, 12), s.Radius(10), s.Gap(10),
 		s.Hover(s.Background(s.LightDark(s.Hex("#F1F8F6"), s.Hex("#1A2C2E")))))

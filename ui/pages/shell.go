@@ -41,6 +41,9 @@ func RootView(st *State, appTitle string, win *mygo.Window) {
 					case r.Match("/resources"):
 						r.Title("网络与变量")
 						ResourcesPage(st)
+					case r.Match("/anchors"):
+						r.Title("YAML 锚点")
+						AnchorsPage(st)
 					case r.Match("/yaml"):
 						r.Title("YAML 源码")
 						YAMLEditorPage(st)
@@ -107,6 +110,7 @@ func sidebar(st *State, appTitle string) {
 
 		ui.Text("配置与运行").Style(styles.NavCaption)
 		navItem(st, selected, "/resources", "网络与变量", components.Network)
+		navItem(st, selected, "/anchors", "YAML 锚点", components.Code)
 		navItem(st, selected, "/yaml", "YAML 源码", components.FileCode)
 		validateNavItem(st, selected)
 
@@ -160,10 +164,12 @@ func validateNavItem(st *State, selected *ui.Signal[string]) {
 }
 
 func topBar(st *State) {
-	ui.Row().Style(styles.TopBar).Children(func() {
-		ui.Column().Style(s.Gap(1), s.MinWidth(120), s.Grow(1), s.MaxWidth(420)).Children(func() {
-			ui.Row().Style(styles.RowNoWrap, s.Gap(8)).Children(func() {
-				ui.Text(st.FileTitle).Style(styles.TopTitle)
+	onOverview := func() bool { return st.Router.Path() == "/overview" }
+	ui.Row().Style(styles.TopBar, s.Justify(s.SpaceBetween)).Children(func() {
+		ui.Column().Style(s.Gap(1), s.MinWidth(125), s.Grow(1), s.MaxWidth(420)).Children(func() {
+			ui.Text(st.FileTitle).Style(styles.TopTitle, styles.CompactText).TruncateMiddle().TooltipTruncated()
+			ui.Row().Style(styles.RowNoWrap, s.Width(s.Fill), s.Gap(8)).Children(func() {
+				ui.Text(st.Router.Title).Style(styles.TopPath)
 				components.StatusPillFunc(func() string {
 					if st.Dirty.Get() {
 						return "未保存"
@@ -174,24 +180,36 @@ func topBar(st *State) {
 						return "warn"
 					}
 					return "ok"
-				})
+				}).Style(s.NoShrink(true))
 			})
-			ui.Text(st.Router.Title).Style(styles.TopPath)
 		})
 
-		ui.Box().Style(s.Grow(1))
-		ui.Button("").Label("撤销").Tooltip("撤销上一步修改 (Ctrl+Z)").Style(styles.BtnToolIcon).
-			OnClick(st.Undo).Disabled(func() bool { return !st.CanUndo.Get() }).Children(func() {
-			ui.Icon(components.Undo).Style(s.Width(17), s.Height(17))
+		ui.Row().Style(styles.RowNoWrap, s.Gap(6), s.NoShrink(true)).Children(func() {
+			ui.Button("").Label("撤销").Tooltip("撤销上一步修改 (Ctrl+Z)").Style(styles.BtnToolIcon).
+				OnClick(st.Undo).Disabled(func() bool { return !st.CanUndo.Get() }).Children(func() {
+				ui.Icon(components.Undo).Style(s.Width(17), s.Height(17))
+			})
+			ui.Button("").Label("重做").Tooltip("重做已撤销修改 (Ctrl+Shift+Z)").Style(styles.BtnToolIcon).
+				OnClick(st.Redo).Disabled(func() bool { return !st.CanRedo.Get() }).Children(func() {
+				ui.Icon(components.Redo).Style(s.Width(17), s.Height(17))
+			})
+			ui.Button("").Label("刷新").Tooltip("重新加载本地 Compose 文件和 .env").Style(styles.BtnToolIcon).
+				OnClick(st.ReloadFile).Disabled(func() bool { return st.FilePath.Get() == "" || st.ReloadingFile.Get() }).Children(func() {
+				ui.Icon(components.Refresh).Style(s.Width(17), s.Height(17))
+			})
+			ui.Show(onOverview, func() {
+				components.GhostBtn("新建", st.NewBlankProject).Label("新建空白项目").Tooltip("新建空白项目")
+				components.GhostBtn("模板", func() { st.Router.Push("/templates") }).Label("浏览模板库").Tooltip("浏览模板库")
+			})
+			components.SecondaryIcon(components.Folder, "打开文件", st.OpenDialog)
+			ui.Show(onOverview, func() {
+				recentOpenButton(st)
+				components.SecondaryBtn("另存为", st.SaveAs)
+			})
+			components.SecondaryIcon(components.Save, "保存", st.Save)
+			components.PrimaryIcon(components.Play, "启动", func() { st.RunDockerAsync("up", "启动服务 (up -d)") }).
+				Disabled(st.DockerRunning)
 		})
-		ui.Button("").Label("重做").Tooltip("重做已撤销修改 (Ctrl+Shift+Z)").Style(styles.BtnToolIcon).
-			OnClick(st.Redo).Disabled(func() bool { return !st.CanRedo.Get() }).Children(func() {
-			ui.Icon(components.Redo).Style(s.Width(17), s.Height(17))
-		})
-		components.SecondaryIcon(components.Folder, "打开", st.OpenDialog)
-		components.SecondaryIcon(components.Save, "保存", st.Save)
-		components.PrimaryIcon(components.Play, "启动", func() { st.RunDockerAsync("up", "启动服务 (up -d)") }).
-			Disabled(st.DockerRunning)
 	})
 }
 
@@ -201,7 +219,7 @@ func statusBar(st *State, appTitle string) {
 		s.Background(s.LightDark(s.Hex("#F9FCFB"), s.Hex("#101B1D"))),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
 		ui.Row().Style(styles.RowNoWrap, s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(999), s.Dynamic(func() s.Attr {
+			ui.Box().Style(s.Width(6), s.Height(6), s.NoShrink(true), s.Radius(999), s.Dynamic(func() s.Attr {
 				switch st.Tone.Get() {
 				case "error":
 					return s.Background(s.Palette.Danger)
@@ -216,7 +234,7 @@ func statusBar(st *State, appTitle string) {
 					return m
 				}
 				return "就绪 · 图形编辑会实时汇总为 YAML，保存后写入磁盘并自动备份"
-			}).Style(styles.Caption, s.NoWrap(true)).Role(ui.RoleStatus)
+			}).Style(styles.Caption, styles.CompactText).Role(ui.RoleStatus).TooltipTruncated()
 		})
 		ui.Row().Style(styles.RowNoWrap, s.NoShrink(true)).Children(func() {
 			ui.Text(func() string {

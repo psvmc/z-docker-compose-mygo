@@ -1,16 +1,19 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"compose-studio/model"
+	"compose-studio/repository"
 	"compose-studio/ui/pages"
 )
 
@@ -49,6 +52,7 @@ func TestAppShellRoutesAndAccessibility(t *testing.T) {
 		{"/services", "基础与镜像"},
 		{"/topology", "服务依赖拓扑"},
 		{"/resources", "网络、数据卷与变量"},
+		{"/anchors", "当前配置没有 YAML 锚点"},
 		{"/yaml", "compose.yaml"},
 		{"/validate", "静态配置诊断"},
 		{"/templates", "模板中心"},
@@ -128,6 +132,171 @@ func TestServiceEditorInteractiveFlow(t *testing.T) {
 	}
 	if got := tt.Clipboard(); got == "" {
 		t.Error("复制 YAML 后剪贴板为空")
+	}
+}
+
+func TestYAMLAnchorEditor(t *testing.T) {
+	st := pages.NewState(nil)
+	st.YAMLDraft.Set("x-shared: &shared\n  image: nginx\nservices:\n  web:\n    <<: *shared\n")
+	st.ApplyYAMLDraft()
+	st.Router.Replace("/overview")
+	tt := ui.NewTester(func() { pages.RootView(st, Title, nil) }, 1440, 1100)
+	tt.Advance(time.Second)
+
+	if err := tt.Click("YAML 锚点"); err != nil {
+		t.Fatalf("打开锚点菜单失败: %v", err)
+	}
+	tt.Advance(time.Second)
+	for _, want := range []string{"锚点定义", "&shared", "x-shared · 第 1 行", "1 处引用", "services.web.<< · 第 5 行"} {
+		if !tt.HasText(want) {
+			t.Errorf("锚点页缺少信息 %q", want)
+		}
+	}
+	if err := tt.Focus("锚点内容"); err != nil {
+		t.Fatalf("聚焦锚点编辑器失败: %v", err)
+	}
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("image: nginx:alpine")
+	if err := tt.Click("应用锚点"); err != nil {
+		t.Fatalf("应用锚点失败: %v", err)
+	}
+	tt.Advance(time.Second)
+	if len(st.Project.Peek().Services) != 1 || st.Project.Peek().Services[0].Image != "nginx:alpine" {
+		t.Fatalf("编辑锚点后未更新服务: %v", tt.Texts())
+	}
+
+	st.GoService("web")
+	tt.Advance(time.Second)
+	if !tt.HasText("YAML 锚点引用") || !tt.HasText("<< → *shared") {
+		t.Errorf("服务详情未显示合并引用: %v", tt.Texts())
+	}
+	st.Undo()
+	if st.Project.Peek().Services[0].Image != "nginx" {
+		t.Error("撤销后未恢复锚点继承值")
+	}
+}
+
+func TestOverviewServiceCardContainsLongText(t *testing.T) {
+	name := "service-" + strings.Repeat("gateway-", 10) + "test"
+	port := "${GATEWAY_PORT:?请在 .env 中设置 GATEWAY_PORT}:8080"
+	image := "registry.example.org/" + name + ":latest"
+	st := pages.NewState(nil)
+	st.YAMLDraft.Set("services:\n  " + name + ":\n    image: " + image + "\n    ports: [\"" + port + "\"]\n")
+	st.ApplyYAMLDraft()
+	tt := ui.NewTester(func() { pages.RootView(st, Title, nil) }, 1080, 900)
+	tt.Advance(time.Second)
+
+	for _, label := range []string{"新建空白项目", "浏览模板库", "打开文件", "最近打开", "另存为", "保存", "刷新", "启动"} {
+		box, ok := tt.Find(label)
+		if !ok || box.X < 260 || box.X+box.W > 1080 || box.Y < 0 || box.Y+box.H > 60 {
+			t.Errorf("操作 %q 超出顶部工具栏: %+v", label, box)
+		}
+	}
+
+	card, ok := tt.Find("编辑服务 " + name)
+	if !ok {
+		t.Fatal("概览未显示服务卡片")
+	}
+	for _, label := range []string{name, image, port} {
+		box, ok := tt.Find(label)
+		if !ok || box.W <= 0 || box.X < card.X || box.X+box.W > card.X+card.W ||
+			box.Y < card.Y || box.Y+box.H > card.Y+card.H {
+			t.Errorf("文本 %q 超出服务卡片: 文本 %+v，卡片 %+v", label, box, card)
+		}
+	}
+}
+
+func TestStartupRestoresLastOpenedProject(t *testing.T) {
+	dir := t.TempDir()
+	store, err := repository.OpenPath(filepath.Join(dir, "recent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	older := filepath.Join(dir, "older.yaml")
+	latest := filepath.Join(dir, "latest.yaml")
+	src := "services:\n  restored:\n    image: nginx\n"
+	env := "PORT=8080\n"
+	for path, contents := range map[string]string{older: "services: {}\n", latest: src, filepath.Join(dir, ".env"): env} {
+		if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.TouchRecent(ctx, older, "older", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.TogglePinRecent(ctx, older, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.TouchRecent(ctx, latest, "latest", 1); err != nil {
+		t.Fatal(err)
+	}
+
+	st := pages.NewState(store)
+	tt := ui.NewTester(func() { pages.RootView(st, Title, nil) }, 1080, 900)
+	for deadline := time.Now().Add(3 * time.Second); st.FilePath.Peek() == "" && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+		tt.Advance(20 * time.Millisecond)
+	}
+	if st.FilePath.Peek() != latest || st.DocYAML.Peek() != src || st.EnvContent.Peek() != env || st.Dirty.Peek() {
+		t.Fatalf("启动时没有恢复上次打开的项目及其 .env，当前路径 %q", st.FilePath.Peek())
+	}
+}
+
+func TestToolbarReloadsCurrentFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "compose.yaml")
+	content := "services:\n  web:\n    image: nginx\n  worker:\n    image: busybox\n"
+	env := "PORT=9000\n"
+	for file, data := range map[string]string{path: content, filepath.Join(dir, ".env"): env} {
+		if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st := pages.NewState(nil)
+	st.FilePath.Set(path)
+	st.YAMLDraft.Set("# 尚未应用的修改\n" + st.DocYAML.Peek())
+	st.GoService("worker")
+	tt := ui.NewTester(func() { pages.RootView(st, Title, nil) }, 1080, 900)
+	tt.Advance(time.Second)
+
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("点击 %q 失败: %v", label, err)
+		}
+		tt.Advance(time.Second)
+	}
+	waitForReload := func() {
+		t.Helper()
+		for deadline := time.Now().Add(3 * time.Second); st.ReloadingFile.Peek() && time.Now().Before(deadline); {
+			time.Sleep(10 * time.Millisecond)
+			tt.Advance(20 * time.Millisecond)
+		}
+		if st.ReloadingFile.Peek() {
+			t.Fatal("刷新超时")
+		}
+	}
+	click("刷新")
+	if !st.ConfirmOpen.Peek() || st.ReloadingFile.Peek() {
+		t.Fatal("刷新前应确认是否放弃未应用的 YAML 草稿")
+	}
+	click("确认执行")
+	waitForReload()
+	if st.DocYAML.Peek() != content || st.YAMLDraft.Peek() != content || st.EnvContent.Peek() != env || st.Dirty.Peek() {
+		t.Fatal("刷新后 Compose、YAML 草稿和 .env 应与磁盘同步")
+	}
+	if st.SelectedService.Peek() != "worker" || st.Router.Path() != "/services" {
+		t.Fatal("刷新应保留当前页面及仍存在的服务")
+	}
+	if err := os.WriteFile(path, []byte("services: [\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	click("刷新")
+	waitForReload()
+	if st.DocYAML.Peek() != content || !strings.Contains(st.Message.Peek(), "刷新失败") {
+		t.Fatal("磁盘 YAML 无法解析时应保留当前配置并提示错误")
 	}
 }
 

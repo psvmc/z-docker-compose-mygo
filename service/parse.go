@@ -30,6 +30,13 @@ func ParseCompose(src string) model.Project {
 		p.ParseErr = "Compose 根节点必须是键值映射（mapping）"
 		return p
 	}
+	p.Anchors = collectYAMLAnchors(root)
+	resolved, err := make(composeResolver).resolve(root)
+	if err != nil {
+		p.ParseErr = err.Error()
+		return p
+	}
+	root = resolved
 	p.Name = nodeString(mapGet(root, "name"))
 	p.Version = nodeString(mapGet(root, "version"))
 	p.Networks = parseResources(mapGet(root, "networks"))
